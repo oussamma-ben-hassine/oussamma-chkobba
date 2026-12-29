@@ -60,6 +60,14 @@ export function App() {
   const [showRules, setShowRules] = useState(false);
   const [ssoEnabled, setSsoEnabled] = useState(false);
   const [ssoUser, setSsoUser] = useState<{ name: string; email: string; avatar: string } | null>(null);
+  const [savedSession, setSavedSession] = useState<{ roomCode: string; playerToken: string } | null>(() => {
+    try {
+      const raw = localStorage.getItem('chkobba_session');
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  });
 
   const wsRef = useRef<WebSocket | null>(null);
   const lastTimestampRef = useRef<number>(0);
@@ -73,6 +81,17 @@ export function App() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ event, player, details }),
     }).catch(() => {});
+  };
+
+  const persistSession = (room: string, token: string) => {
+    const s = { roomCode: room, playerToken: token };
+    localStorage.setItem('chkobba_session', JSON.stringify(s));
+    setSavedSession(s);
+  };
+
+  const clearSavedSession = () => {
+    localStorage.removeItem('chkobba_session');
+    setSavedSession(null);
   };
 
   // Handle SSO #token= callback and fetch user profile
@@ -197,7 +216,7 @@ export function App() {
     return () => clearTimeout(timer);
   }, [isOnline, localGame]);
 
-  const connectWs = (onOpen: (ws: WebSocket) => void) => {
+  const connectWs = (onOpen: (ws: WebSocket) => void, silentOnExpire = false) => {
     setError(null);
     if (wsRef.current) {
       wsRef.current.close();
@@ -208,16 +227,24 @@ export function App() {
 
     ws.onopen = () => onOpen(ws);
     ws.onerror = () => {
-      setError('Impossible de se connecter au serveur multijoueur.');
+      if (!silentOnExpire) {
+        setError('Impossible de se connecter au serveur multijoueur.');
+      }
     };
     ws.onmessage = (ev) => {
       const msg = JSON.parse(ev.data);
       if (msg.type === 'error') {
-        setError(msg.message);
+        const errText = String(msg.message || '');
+        if (errText.includes('expiré') || errText.includes('introuvable') || errText.includes('Session invalide')) {
+          clearSavedSession();
+          if (silentOnExpire) return;
+        }
+        setError(errText);
         return;
       }
       if (msg.type === 'room_created') {
         setRoomCode(msg.roomCode);
+        if (msg.playerToken) persistSession(msg.roomCode, msg.playerToken);
         setIsOnline(true);
         setOpponentConnected(false);
         setScreen('waiting');
@@ -225,6 +252,7 @@ export function App() {
       }
       if (msg.type === 'room_joined') {
         setRoomCode(msg.roomCode);
+        if (msg.playerToken) persistSession(msg.roomCode, msg.playerToken);
         setIsOnline(true);
         setOpponentConnected(true);
         return;
@@ -243,6 +271,46 @@ export function App() {
       }
     };
   };
+
+  const handleResumeRoom = (session = savedSession, silent = false) => {
+    if (!session) return;
+    setRoomCode(session.roomCode);
+    setIsOnline(true);
+    connectWs((ws) => {
+      ws.send(
+        JSON.stringify({
+          type: 'reconnect',
+          roomCode: session.roomCode,
+          playerToken: session.playerToken,
+        })
+      );
+    }, silent);
+  };
+
+  // Auto-reconnect on initial load if a saved session exists
+  useEffect(() => {
+    if (savedSession) {
+      handleResumeRoom(savedSession, true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Reconnect automatically if mobile tab returns from sleep and WS closed
+  useEffect(() => {
+    const onVisible = () => {
+      if (
+        document.visibilityState === 'visible' &&
+        isOnline &&
+        savedSession &&
+        (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN)
+      ) {
+        handleResumeRoom(savedSession, true);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOnline, savedSession]);
 
   const handleStartAi = () => {
     setError(null);
@@ -369,6 +437,9 @@ export function App() {
   };
 
   const handleExit = () => {
+    if (onlineState?.phase === 'match_over') {
+      clearSavedSession();
+    }
     wsRef.current?.close();
     wsRef.current = null;
     setLocalGame(null);
@@ -412,6 +483,34 @@ export function App() {
             </div>
 
             {error && <div className="error-banner">{error}</div>}
+
+            {savedSession && (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  marginBottom: 14,
+                }}
+              >
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() => handleResumeRoom(savedSession, false)}
+                  style={{ flex: 1 }}
+                >
+                  Reprendre la partie ({savedSession.roomCode})
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={clearSavedSession}
+                  title="Oublier cette partie"
+                >
+                  ✕
+                </button>
+              </div>
+            )}
 
             {ssoUser ? (
               <div
