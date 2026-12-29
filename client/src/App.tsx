@@ -1,0 +1,616 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Bot,
+  Users,
+  Copy,
+  Check,
+  Volume2,
+  VolumeX,
+  HelpCircle,
+  LogOut,
+  Sparkles,
+} from 'lucide-react';
+import {
+  createGame,
+  getCaptureOptions,
+  playCard,
+  startNextRound,
+  toClientGameState,
+  chooseAiMove,
+  type Card,
+  type ClientGameState,
+  type GameState,
+  type PlayerIndex,
+  type TargetScore,
+} from '@shared/index';
+import { PlayingCard, CardBack } from './components/PlayingCard';
+import { RoundModal } from './components/RoundModal';
+import { RulesModal } from './components/RulesModal';
+import { sfx } from './sound';
+
+type Screen = 'lobby' | 'waiting' | 'game';
+
+export function App() {
+  const [screen, setScreen] = useState<Screen>('lobby');
+  const [playerName, setPlayerName] = useState<string>(
+    () => localStorage.getItem('chkobba_name') || 'Oussama'
+  );
+  const [targetScore, setTargetScore] = useState<TargetScore>(11);
+  const [joinCode, setJoinCode] = useState<string>('');
+  const [error, setError] = useState<string | null>(null);
+
+  // Mode state
+  const [isOnline, setIsOnline] = useState(false);
+  const [roomCode, setRoomCode] = useState('');
+  const [copied, setCopied] = useState(false);
+  const [opponentConnected, setOpponentConnected] = useState(true);
+  const [nextRoundReady, setNextRoundReady] = useState<[boolean, boolean]>([false, false]);
+
+  // Local AI game state
+  const [localGame, setLocalGame] = useState<GameState | null>(null);
+  // Online client view state
+  const [onlineState, setOnlineState] = useState<ClientGameState | null>(null);
+
+  // UI state
+  const [selectedHandCard, setSelectedHandCard] = useState<Card | null>(null);
+  const [captureOptions, setCaptureOptions] = useState<Card[][]>([]);
+  const [chkobbaBanner, setChkobbaBanner] = useState<string | null>(null);
+  const [muted, setMuted] = useState(false);
+  const [showRules, setShowRules] = useState(false);
+
+  const wsRef = useRef<WebSocket | null>(null);
+  const lastTimestampRef = useRef<number>(0);
+
+  // Pre-fill room code from URL ?room=XXXXXX
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get('room');
+    if (code) {
+      setJoinCode(code.toUpperCase().slice(0, 6));
+    }
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem('chkobba_name', playerName);
+  }, [playerName]);
+
+  const gameView: ClientGameState | null = useMemo(() => {
+    if (isOnline) return onlineState;
+    if (localGame) return toClientGameState(localGame, 0);
+    return null;
+  }, [isOnline, onlineState, localGame]);
+
+  // Trigger sound & Chkobba toast on new moves
+  useEffect(() => {
+    if (!gameView?.lastMove) return;
+    if (gameView.lastMove.timestamp === lastTimestampRef.current) return;
+    lastTimestampRef.current = gameView.lastMove.timestamp;
+
+    if (gameView.lastMove.isChkobba) {
+      sfx.chkobba();
+      const who = gameView.players[gameView.lastMove.playerIndex].name;
+      setChkobbaBanner(`CHKOBBA ! ${who} +1`);
+      const t = setTimeout(() => setChkobbaBanner(null), 2100);
+      return () => clearTimeout(t);
+    } else if (gameView.lastMove.capturedCards.length > 0) {
+      sfx.capture();
+    } else {
+      sfx.playCard();
+    }
+  }, [gameView?.lastMove]);
+
+  // AI Turn handler in local mode
+  useEffect(() => {
+    if (isOnline || !localGame) return;
+    if (localGame.phase !== 'playing' || localGame.currentTurn !== 1) return;
+
+    const timer = setTimeout(() => {
+      try {
+        const move = chooseAiMove(localGame, 1);
+        setLocalGame((prev) => (prev ? playCard(prev, 1, move.cardId, move.captureIds) : prev));
+      } catch (err) {
+        console.error('AI move error:', err);
+      }
+    }, 650);
+
+    return () => clearTimeout(timer);
+  }, [isOnline, localGame]);
+
+  const connectWs = (onOpen: (ws: WebSocket) => void) => {
+    setError(null);
+    if (wsRef.current) {
+      wsRef.current.close();
+    }
+    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const ws = new WebSocket(`${proto}//${window.location.host}/ws`);
+    wsRef.current = ws;
+
+    ws.onopen = () => onOpen(ws);
+    ws.onerror = () => {
+      setError('Impossible de se connecter au serveur multijoueur.');
+    };
+    ws.onmessage = (ev) => {
+      const msg = JSON.parse(ev.data);
+      if (msg.type === 'error') {
+        setError(msg.message);
+        return;
+      }
+      if (msg.type === 'room_created') {
+        setRoomCode(msg.roomCode);
+        setIsOnline(true);
+        setOpponentConnected(false);
+        setScreen('waiting');
+        return;
+      }
+      if (msg.type === 'room_joined') {
+        setRoomCode(msg.roomCode);
+        setIsOnline(true);
+        setOpponentConnected(true);
+        return;
+      }
+      if (msg.type === 'game_state') {
+        setOnlineState(msg.state);
+        setNextRoundReady(msg.nextRoundReady || [false, false]);
+        setOpponentConnected(msg.opponentConnected ?? true);
+        setSelectedHandCard(null);
+        setCaptureOptions([]);
+        setScreen('game');
+        return;
+      }
+      if (msg.type === 'opponent_status') {
+        setOpponentConnected(Boolean(msg.connected));
+      }
+    };
+  };
+
+  const handleStartAi = () => {
+    setError(null);
+    setIsOnline(false);
+    setSelectedHandCard(null);
+    setCaptureOptions([]);
+    const cleanName = playerName.trim() || 'Joueur';
+    setLocalGame(
+      createGame({
+        targetScore,
+        playerNames: [cleanName, 'IA Chkobba'],
+        startingPlayer: 0,
+      })
+    );
+    setScreen('game');
+  };
+
+  const handleCreateRoom = () => {
+    const cleanName = playerName.trim() || 'Joueur 1';
+    connectWs((ws) => {
+      ws.send(
+        JSON.stringify({
+          type: 'create_room',
+          playerName: cleanName,
+          targetScore,
+        })
+      );
+    });
+  };
+
+  const handleJoinRoom = () => {
+    const code = joinCode.trim().toUpperCase();
+    if (code.length < 4) {
+      setError('Veuillez saisir un code de salon valide.');
+      return;
+    }
+    const cleanName = playerName.trim() || 'Joueur 2';
+    connectWs((ws) => {
+      ws.send(
+        JSON.stringify({
+          type: 'join_room',
+          roomCode: code,
+          playerName: cleanName,
+        })
+      );
+    });
+  };
+
+  const submitPlayCard = (card: Card, captureIds?: string[]) => {
+    setSelectedHandCard(null);
+    setCaptureOptions([]);
+    if (isOnline) {
+      wsRef.current?.send(
+        JSON.stringify({
+          type: 'play_card',
+          cardId: card.id,
+          captureIds,
+        })
+      );
+    } else if (localGame) {
+      try {
+        setLocalGame(playCard(localGame, 0, card.id, captureIds));
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Coup invalide');
+      }
+    }
+  };
+
+  const handleCardClick = (card: Card) => {
+    if (!gameView || gameView.phase !== 'playing') return;
+    if (gameView.currentTurn !== gameView.myIndex) return;
+
+    if (selectedHandCard?.id === card.id) {
+      setSelectedHandCard(null);
+      setCaptureOptions([]);
+      return;
+    }
+
+    const opts = getCaptureOptions(gameView.table, card);
+    if (opts.length <= 1) {
+      submitPlayCard(card, opts[0]?.map((c) => c.id));
+    } else {
+      setSelectedHandCard(card);
+      setCaptureOptions(opts);
+    }
+  };
+
+  const handleContinueModal = () => {
+    if (!gameView) return;
+    if (isOnline) {
+      wsRef.current?.send(
+        JSON.stringify({
+          type: gameView.phase === 'match_over' ? 'rematch' : 'next_round',
+        })
+      );
+    } else if (localGame) {
+      if (localGame.phase === 'match_over') {
+        const nextStarter: PlayerIndex = localGame.startingPlayer === 0 ? 1 : 0;
+        setLocalGame(
+          createGame({
+            targetScore: localGame.targetScore,
+            playerNames: [localGame.players[0].name, localGame.players[1].name],
+            startingPlayer: nextStarter,
+          })
+        );
+      } else {
+        setLocalGame(startNextRound(localGame));
+      }
+    }
+  };
+
+  const handleExit = () => {
+    wsRef.current?.close();
+    wsRef.current = null;
+    setLocalGame(null);
+    setOnlineState(null);
+    setIsOnline(false);
+    setRoomCode('');
+    setSelectedHandCard(null);
+    setCaptureOptions([]);
+    setError(null);
+    setScreen('lobby');
+  };
+
+  const toggleMute = () => {
+    sfx.muted = !muted;
+    setMuted(!muted);
+  };
+
+  const copyInviteLink = () => {
+    const url = `${window.location.origin}/?room=${roomCode}`;
+    navigator.clipboard.writeText(url).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  };
+
+  const highlightedTableIds = useMemo(() => {
+    const set = new Set<string>();
+    captureOptions.forEach((opt) => opt.forEach((c) => set.add(c.id)));
+    return set;
+  }, [captureOptions]);
+
+  return (
+    <div className="app-shell">
+      {screen === 'lobby' && (
+        <div className="lobby-wrap">
+          <div className="lobby-card">
+            <div className="brand-header">
+              <span className="brand-badge">Jeu Tunisien • 2 Joueurs</span>
+              <h1 className="brand-title">Chkobba</h1>
+              <p className="brand-sub">Affrontez un ami en ligne ou défiez l’IA tunisienne</p>
+            </div>
+
+            {error && <div className="error-banner">{error}</div>}
+
+            <div className="form-group">
+              <label className="form-label">Votre pseudo</label>
+              <input
+                className="text-input"
+                value={playerName}
+                maxLength={20}
+                onChange={(e) => setPlayerName(e.target.value)}
+                placeholder="Ex: Oussama"
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Score cible</label>
+              <div className="seg-row">
+                <button
+                  type="button"
+                  className={`seg-btn ${targetScore === 11 ? 'active' : ''}`}
+                  onClick={() => setTargetScore(11)}
+                >
+                  11 points (Classique)
+                </button>
+                <button
+                  type="button"
+                  className={`seg-btn ${targetScore === 21 ? 'active' : ''}`}
+                  onClick={() => setTargetScore(21)}
+                >
+                  21 points (Longue)
+                </button>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <button className="btn-primary" onClick={handleCreateRoom}>
+                <Users size={18} />
+                Créer un salon en ligne (2 joueurs)
+              </button>
+
+              <button className="btn-secondary" onClick={handleStartAi}>
+                <Bot size={18} />
+                Jouer en solo contre l’IA
+              </button>
+            </div>
+
+            <div className="divider">ou rejoindre un salon</div>
+
+            <div className="join-row">
+              <input
+                className="text-input"
+                value={joinCode}
+                maxLength={6}
+                onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                placeholder="CODE"
+              />
+              <button className="btn-secondary" onClick={handleJoinRoom}>
+                Rejoindre
+              </button>
+            </div>
+
+            <div style={{ marginTop: 18, textAlign: 'center' }}>
+              <button
+                type="button"
+                onClick={() => setShowRules(true)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: 'var(--muted)',
+                  fontSize: 13,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <HelpCircle size={15} /> Voir les règles de la Chkobba
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {screen === 'waiting' && (
+        <div className="lobby-wrap">
+          <div className="lobby-card" style={{ textAlign: 'center' }}>
+            <h2 style={{ margin: '0 0 6px' }}>Salon créé !</h2>
+            <p style={{ margin: 0, color: 'var(--muted)', fontSize: 14 }}>
+              Partagez ce code avec votre adversaire ({targetScore} points)
+            </p>
+
+            <div className="room-code-box">
+              <div style={{ fontSize: 12, color: 'var(--muted)', textTransform: 'uppercase' }}>
+                Code du salon
+              </div>
+              <div className="room-code-val">{roomCode}</div>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <button className="btn-primary" onClick={copyInviteLink}>
+                {copied ? <Check size={18} /> : <Copy size={18} />}
+                {copied ? 'Lien copié !' : "Copier le lien d'invitation"}
+              </button>
+              <button className="btn-secondary" onClick={handleExit}>
+                Annuler
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {screen === 'game' && gameView && (
+        <div className="table-layout">
+          {/* Top HUD: Opponent */}
+          <div className="hud-bar">
+            <div
+              className={`player-pill ${
+                gameView.currentTurn !== gameView.myIndex && gameView.phase === 'playing'
+                  ? 'active-turn'
+                  : ''
+              }`}
+            >
+              <div className="player-avatar">
+                {gameView.players[gameView.myIndex === 0 ? 1 : 0].name[0]?.toUpperCase()}
+              </div>
+              <div className="player-meta">
+                <span className="player-name">
+                  {gameView.players[gameView.myIndex === 0 ? 1 : 0].name}
+                  {isOnline && !opponentConnected && (
+                    <span style={{ fontSize: 11, color: 'var(--danger)' }}>(Déconnecté)</span>
+                  )}
+                </span>
+                <span className="player-stats">
+                  {gameView.players[gameView.myIndex === 0 ? 1 : 0].capturedCount} cartes •{' '}
+                  {gameView.players[gameView.myIndex === 0 ? 1 : 0].chkobbas} chkobba
+                </span>
+              </div>
+            </div>
+
+            <div className="hud-actions">
+              <div className="score-badge">
+                {gameView.players[gameView.myIndex === 0 ? 1 : 0].score} / {gameView.targetScore}
+              </div>
+              <button className="icon-btn" onClick={toggleMute} title={muted ? 'Activer le son' : 'Couper le son'}>
+                {muted ? <VolumeX size={17} /> : <Volume2 size={17} />}
+              </button>
+              <button className="icon-btn" onClick={() => setShowRules(true)} title="Règles">
+                <HelpCircle size={17} />
+              </button>
+              <button className="icon-btn" onClick={handleExit} title="Quitter la partie">
+                <LogOut size={17} />
+              </button>
+            </div>
+          </div>
+
+          {/* Opponent hidden hand */}
+          <div className="opponent-zone">
+            <div className="hand-row" style={{ minHeight: 82 }}>
+              {Array.from({
+                length: gameView.players[gameView.myIndex === 0 ? 1 : 0].handCount,
+              }).map((_, i) => (
+                <CardBack key={i} small />
+              ))}
+            </div>
+          </div>
+
+          {/* Center Table */}
+          <div className="center-felt">
+            <div className="table-status-row">
+              <span>Manche {gameView.roundNumber}</span>
+              <span>•</span>
+              <span>Talon : {gameView.deckCount} cartes</span>
+              <span>•</span>
+              <span
+                className={`turn-chip ${
+                  gameView.currentTurn === gameView.myIndex ? 'my-turn' : ''
+                }`}
+              >
+                {gameView.currentTurn === gameView.myIndex
+                  ? 'À votre tour'
+                  : `Tour de ${gameView.players[gameView.currentTurn].name}`}
+              </span>
+            </div>
+
+            {gameView.table.length === 0 ? (
+              <div style={{ color: 'var(--muted)', fontSize: 14, padding: '28px 0' }}>
+                Table vide
+              </div>
+            ) : (
+              <div className="table-cards-grid">
+                {gameView.table.map((card) => (
+                  <PlayingCard
+                    key={card.id}
+                    card={card}
+                    highlighted={highlightedTableIds.has(card.id)}
+                  />
+                ))}
+              </div>
+            )}
+
+            {gameView.lastMove && (
+              <div style={{ fontSize: 12, color: 'var(--muted)', textAlign: 'center' }}>
+                Dernier coup :{' '}
+                <strong style={{ color: 'var(--cream)' }}>
+                  {gameView.players[gameView.lastMove.playerIndex].name}
+                </strong>{' '}
+                a {gameView.lastMove.capturedCards.length > 0 ? 'ramassé' : 'posé'} avec{' '}
+                <strong style={{ color: 'var(--gold)' }}>
+                  {gameView.lastMove.playedCard.value} {gameView.lastMove.playedCard.suit}
+                </strong>
+                {gameView.lastMove.isChkobba && ' — CHKOBBA !'}
+              </div>
+            )}
+          </div>
+
+          {/* Capture Disambiguation Bar */}
+          {selectedHandCard && captureOptions.length > 1 && (
+            <div className="capture-bar">
+              <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--gold)' }}>
+                <Sparkles size={14} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+                Choisissez votre prise pour {selectedHandCard.value} :
+              </span>
+              {captureOptions.map((opt, idx) => (
+                <button
+                  key={idx}
+                  className="capture-opt-btn"
+                  onClick={() =>
+                    submitPlayCard(
+                      selectedHandCard,
+                      opt.map((c) => c.id)
+                    )
+                  }
+                >
+                  {opt.map((c) => `${c.value} ${c.suit}`).join(' + ')}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Player Hand */}
+          <div className="hand-row">
+            {gameView.players[gameView.myIndex].hand?.map((card) => (
+              <PlayingCard
+                key={card.id}
+                card={card}
+                playable={
+                  gameView.phase === 'playing' && gameView.currentTurn === gameView.myIndex
+                }
+                selected={selectedHandCard?.id === card.id}
+                onClick={() => handleCardClick(card)}
+              />
+            ))}
+          </div>
+
+          {/* Bottom HUD: Me */}
+          <div className="hud-bar">
+            <div
+              className={`player-pill ${
+                gameView.currentTurn === gameView.myIndex && gameView.phase === 'playing'
+                  ? 'active-turn'
+                  : ''
+              }`}
+            >
+              <div className="player-avatar">
+                {gameView.players[gameView.myIndex].name[0]?.toUpperCase()}
+              </div>
+              <div className="player-meta">
+                <span className="player-name">{gameView.players[gameView.myIndex].name} (Vous)</span>
+                <span className="player-stats">
+                  {gameView.players[gameView.myIndex].capturedCount} cartes •{' '}
+                  {gameView.players[gameView.myIndex].chkobbas} chkobba
+                </span>
+              </div>
+            </div>
+
+            <div className="score-badge">
+              {gameView.players[gameView.myIndex].score} / {gameView.targetScore}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {chkobbaBanner && <div className="chkobba-toast">{chkobbaBanner}</div>}
+
+      {gameView && (gameView.phase === 'round_over' || gameView.phase === 'match_over') && (
+        <RoundModal
+          state={gameView}
+          isOnline={isOnline}
+          nextRoundReady={nextRoundReady}
+          onContinue={handleContinueModal}
+          onExit={handleExit}
+        />
+      )}
+
+      {showRules && <RulesModal onClose={() => setShowRules(false)} />}
+    </div>
+  );
+}
+
+export default App;
