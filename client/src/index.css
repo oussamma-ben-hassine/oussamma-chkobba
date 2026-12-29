@@ -837,8 +837,22 @@ button {
 .round-prog-head {
   display: flex;
   justify-content: space-between;
+  align-items: center;
+  gap: 8px;
   font-size: 12px;
   margin-bottom: 6px;
+}
+
+.round-prog-head span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.round-prog-head strong {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .round-prog-track {

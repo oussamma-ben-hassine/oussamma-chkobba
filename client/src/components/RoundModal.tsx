@@ -32,7 +32,7 @@ export const RoundModal: React.FC<RoundModalProps> = ({
     const won = winner === colIdx;
     return (
       <td className={won ? 'win-cell' : ''}>
-        {won ? '✓ +1' : '—'}
+        {won ? '+1' : '—'}
         {detail ? <span style={{ fontSize: 11, opacity: 0.75, marginLeft: 4 }}>({detail})</span> : null}
       </td>
     );
