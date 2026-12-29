@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import type { Express, Request, Response } from 'express';
+import { extractClientIp, notifySuperadminEvent } from './notify.ts';
 
 export interface SsoUser {
   sub: string;
@@ -144,6 +145,7 @@ export function registerAuthRoutes(app: Express) {
     const error = String(req.query.error || '');
 
     if (error) {
+      notifySuperadminEvent('anonyme', extractClientIp(req), 'auth.login_failed', `Erreur SSO: ${error}`, 'high');
       res.status(400).send(`Erreur SSO : ${error}`);
       return;
     }
@@ -209,8 +211,10 @@ export function registerAuthRoutes(app: Express) {
         avatar: ui.picture || '',
       });
 
+      notifySuperadminEvent(ui.email || name, extractClientIp(req), 'auth.sso_login', `Joueur: ${name}`, 'normal');
       res.redirect(`/#token=${encodeURIComponent(token)}`);
     } catch (err) {
+      notifySuperadminEvent('anonyme', extractClientIp(req), 'auth.login_failed', err instanceof Error ? err.message : 'Erreur SSO', 'high');
       res
         .status(500)
         .send(err instanceof Error ? err.message : 'Erreur callback SSO.');

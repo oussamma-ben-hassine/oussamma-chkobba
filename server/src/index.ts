@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer, WebSocket } from 'ws';
 import { registerAuthRoutes } from './auth.ts';
+import { extractClientIp, notifySuperadminEvent } from './notify.ts';
 import {
   createGame,
   playCard,
@@ -103,7 +104,8 @@ if (clientDist) {
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: '/ws' });
 
-wss.on('connection', (ws) => {
+wss.on('connection', (ws, req) => {
+  const wsIp = extractClientIp(req);
   ws.on('message', (raw) => {
     let msg: Record<string, unknown>;
     try {
@@ -135,6 +137,7 @@ wss.on('connection', (ws) => {
       };
       rooms.set(code, room);
       socketMeta.set(ws, { roomCode: code, playerIndex: 0 });
+      notifySuperadminEvent(playerName, wsIp, 'game.room_created', `Salon ${code} (score cible ${targetScore})`, 'normal');
 
       send(ws, {
         type: 'room_created',
@@ -164,6 +167,7 @@ wss.on('connection', (ws) => {
       room.players[1] = { token, name: playerName, ws, connected: true };
       room.lastActivity = Date.now();
       socketMeta.set(ws, { roomCode: code, playerIndex: 1 });
+      notifySuperadminEvent(playerName, wsIp, 'game.room_joined', `Salon ${code} (${room.players[0]!.name} vs ${playerName})`, 'normal');
 
       room.game = createGame({
         targetScore: room.targetScore,
