@@ -8,8 +8,8 @@
   --ink: #1b221e;
   --muted: #a6c4b8;
   --danger: #e05a47;
-  --card-w: 84px;
-  --card-h: 122px;
+  --card-w: 76px;
+  --card-h: 118px;
 }
 
 * {
@@ -21,7 +21,7 @@ body {
   font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   background: radial-gradient(circle at 50% 40%, var(--felt-center) 0%, var(--felt-edge) 70%, var(--bg-deep) 100%);
   color: var(--cream);
-  min-height: 100vh;
+  min-height: 100dvh;
   overflow-x: hidden;
   user-select: none;
 }
@@ -32,7 +32,7 @@ button {
 }
 
 .app-shell {
-  min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
 }
@@ -253,32 +253,88 @@ button {
 
 /* Game Table */
 .table-layout {
-  flex: 1;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  max-width: 1020px;
+  max-width: 980px;
   width: 100%;
   margin: 0 auto;
-  padding: 12px 16px 18px;
-  gap: 10px;
+  padding: 8px 12px 12px;
+  gap: 8px;
 }
 
-.hud-bar {
-  display: flex;
+/* Unified Top Scoreboard */
+.scoreboard-top {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  background: rgba(5, 24, 18, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  gap: 8px;
+  background: rgba(4, 20, 14, 0.86);
+  border: 1px solid rgba(226, 184, 87, 0.35);
   border-radius: 14px;
-  padding: 10px 14px;
+  padding: 8px 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
 }
 
-.player-pill {
+.score-side {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  min-width: 0;
+}
+
+.score-side.right {
+  justify-content: flex-end;
+}
+
+.score-side-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.score-side-info.right {
+  align-items: flex-end;
+}
+
+.score-side-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 110px;
+}
+
+.score-side.turn-active .score-side-name {
+  color: var(--gold);
+}
+
+.score-side-pts {
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.05;
+  color: var(--cream);
+}
+
+.scoreboard-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.match-meta-pill {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--gold);
+  background: rgba(226, 184, 87, 0.14);
+  border: 1px solid rgba(226, 184, 87, 0.32);
+  padding: 2px 8px;
+  border-radius: 999px;
 }
 
 .player-avatar {
@@ -292,115 +348,169 @@ button {
   font-weight: 700;
   color: var(--gold);
   border: 2px solid transparent;
+  flex-shrink: 0;
 }
 
-.player-pill.active-turn .player-avatar {
+.player-avatar.small {
+  width: 30px;
+  height: 30px;
+  font-size: 13px;
+}
+
+.score-side.turn-active .player-avatar {
   border-color: var(--gold);
   box-shadow: 0 0 12px rgba(226, 184, 87, 0.55);
-}
-
-.player-meta {
-  display: flex;
-  flex-direction: column;
-}
-
-.player-name {
-  font-weight: 700;
-  font-size: 14px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.player-stats {
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.score-badge {
-  font-size: 18px;
-  font-weight: 800;
-  color: var(--gold);
-  background: rgba(226, 184, 87, 0.14);
-  border: 1px solid rgba(226, 184, 87, 0.35);
-  padding: 4px 12px;
-  border-radius: 10px;
 }
 
 .hud-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .icon-btn {
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.14);
   color: var(--cream);
-  border-radius: 10px;
-  width: 36px;
-  height: 36px;
+  border-radius: 9px;
+  width: 34px;
+  height: 34px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.icon-btn:hover {
-  background: rgba(255, 255, 255, 0.15);
+.icon-btn.sm {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
 }
 
-/* Opponent hand */
-.opponent-zone {
+.icon-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+/* Opponent & Player zones */
+.opponent-zone,
+.player-zone {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6px;
 }
 
+.round-stats-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  background: rgba(4, 20, 14, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 4px 12px;
+  border-radius: 999px;
+}
+
+.round-stats-strip.my-stats {
+  color: var(--cream);
+  border-color: rgba(226, 184, 87, 0.25);
+}
+
+.chk-pill {
+  background: rgba(226, 184, 87, 0.22);
+  color: var(--gold);
+  border: 1px solid rgba(226, 184, 87, 0.45);
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
 .hand-row {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 8px;
   min-height: var(--card-h);
 }
 
-/* Center table */
+.hand-row.opp-hand {
+  min-height: 68px;
+}
+
+/* Center Terrain */
 .center-felt {
   flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 14px;
-  background: rgba(0, 0, 0, 0.16);
-  border: 2px solid rgba(226, 184, 87, 0.2);
+  justify-content: space-between;
+  gap: 10px;
+  background: radial-gradient(ellipse at 50% 45%, #125c44 0%, #0a3c2c 68%, #06281d 100%);
+  border: 3px solid #6b4423;
+  box-shadow:
+    inset 0 0 0 1px rgba(226, 184, 87, 0.35),
+    inset 0 16px 40px rgba(0, 0, 0, 0.45),
+    0 12px 30px rgba(0, 0, 0, 0.4);
   border-radius: 24px;
-  padding: 18px;
+  padding: 12px 14px;
   position: relative;
-  min-height: 220px;
+  min-height: 175px;
 }
 
 .table-status-row {
+  width: 100%;
   display: flex;
   align-items: center;
-  gap: 12px;
-  font-size: 13px;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
   color: var(--muted);
+}
+
+.talon-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  padding: 4px 10px;
+  border-radius: 999px;
+  color: var(--cream);
+}
+
+.talon-dot {
+  width: 8px;
+  height: 11px;
+  border-radius: 2px;
+  background: #a4282f;
+  border: 1px solid #e7d7b1;
 }
 
 .turn-chip {
   padding: 4px 12px;
   border-radius: 999px;
-  font-weight: 600;
+  font-weight: 700;
   font-size: 12px;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(0, 0, 0, 0.28);
+  color: var(--muted);
 }
 
 .turn-chip.my-turn {
-  background: rgba(226, 184, 87, 0.22);
+  background: rgba(226, 184, 87, 0.24);
   color: var(--gold);
-  border: 1px solid rgba(226, 184, 87, 0.5);
+  border: 1px solid rgba(226, 184, 87, 0.6);
+  box-shadow: 0 0 12px rgba(226, 184, 87, 0.25);
+}
+
+.empty-table-msg {
+  color: var(--muted);
+  font-size: 14px;
+  padding: 24px 0;
+  opacity: 0.75;
 }
 
 .table-cards-grid {
@@ -408,8 +518,17 @@ button {
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: 10px;
   max-width: 720px;
+}
+
+.last-move-ticker {
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+  background: rgba(0, 0, 0, 0.22);
+  padding: 4px 12px;
+  border-radius: 999px;
 }
 
 /* Capture choice bar */
@@ -417,7 +536,7 @@ button {
   background: rgba(5, 24, 18, 0.94);
   border: 1px solid var(--gold);
   border-radius: 14px;
-  padding: 10px 14px;
+  padding: 8px 12px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -426,13 +545,13 @@ button {
 }
 
 .capture-opt-btn {
-  padding: 7px 12px;
+  padding: 6px 11px;
   border-radius: 8px;
   border: 1px solid rgba(226, 184, 87, 0.5);
   background: rgba(226, 184, 87, 0.15);
   color: var(--cream);
   font-weight: 600;
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .capture-opt-btn:hover {
@@ -444,21 +563,20 @@ button {
 .card-item {
   width: var(--card-w);
   height: var(--card-h);
-  border-radius: 9px;
-  background: #fbf5e6;
+  border-radius: 8px;
+  background: #fff;
   color: var(--ink);
-  border: 2px solid #cbbd9c;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.38);
+  border: 2px solid #d8ceb8;
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.38);
   position: relative;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 4px;
   transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
 }
 
 .card-item.haya-card {
-  box-shadow: 0 0 14px rgba(245, 184, 46, 0.55), 0 6px 16px rgba(0, 0, 0, 0.38);
+  box-shadow: 0 0 14px rgba(245, 184, 46, 0.55), 0 5px 14px rgba(0, 0, 0, 0.38);
 }
 
 .card-svg-wrap {
@@ -471,8 +589,23 @@ button {
 .card-img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   display: block;
+  pointer-events: none;
+}
+
+.card-fig-badge {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  background: rgba(15, 35, 25, 0.84);
+  color: #f5d06b;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 4px;
+  border: 1px solid rgba(226, 184, 87, 0.5);
   pointer-events: none;
 }
 
@@ -682,12 +815,51 @@ button {
   font-weight: 700;
 }
 
+.round-progress-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 14px 0 4px;
+}
+
+.round-prog-item {
+  background: rgba(0, 0, 0, 0.24);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+
+.round-prog-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+
+.round-prog-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.round-prog-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ecc96d 0%, #c89835 100%);
+  transition: width 0.35s ease;
+}
+
 @media (max-width: 640px) {
   :root {
-    --card-w: 68px;
-    --card-h: 100px;
+    --card-w: 60px;
+    --card-h: 94px;
   }
-  .card-corner {
-    font-size: 13px;
+  .card-back.small {
+    width: 44px;
+    height: 68px;
+  }
+  .hand-row.opp-hand {
+    min-height: 68px;
   }
 }

@@ -506,176 +506,159 @@ export function App() {
         </div>
       )}
 
-      {screen === 'game' && gameView && (
-        <div className="table-layout">
-          {/* Top HUD: Opponent */}
-          <div className="hud-bar">
-            <div
-              className={`player-pill ${
-                gameView.currentTurn !== gameView.myIndex && gameView.phase === 'playing'
-                  ? 'active-turn'
-                  : ''
-              }`}
-            >
-              <div className="player-avatar">
-                {gameView.players[gameView.myIndex === 0 ? 1 : 0].name[0]?.toUpperCase()}
+      {screen === 'game' && gameView && (() => {
+        const myIdx = gameView.myIndex;
+        const oppIdx: PlayerIndex = myIdx === 0 ? 1 : 0;
+        const me = gameView.players[myIdx];
+        const opp = gameView.players[oppIdx];
+        const isMyTurn = gameView.currentTurn === myIdx && gameView.phase === 'playing';
+        const isOppTurn = gameView.currentTurn === oppIdx && gameView.phase === 'playing';
+
+        return (
+          <div className="table-layout">
+            {/* Unified Top Match Scoreboard */}
+            <header className="scoreboard-top">
+              <div className={`score-side ${isMyTurn ? 'turn-active' : ''}`}>
+                <div className="player-avatar small">{me.name[0]?.toUpperCase()}</div>
+                <div className="score-side-info">
+                  <span className="score-side-name">{me.name}</span>
+                  <span className="score-side-pts">{me.score}</span>
+                </div>
               </div>
-              <div className="player-meta">
-                <span className="player-name">
-                  {gameView.players[gameView.myIndex === 0 ? 1 : 0].name}
-                  {isOnline && !opponentConnected && (
-                    <span style={{ fontSize: 11, color: 'var(--danger)' }}>(Déconnecté)</span>
+
+              <div className="scoreboard-center">
+                <div className="match-meta-pill">
+                  M{gameView.roundNumber} • Obj. {gameView.targetScore}
+                </div>
+                <div className="hud-actions">
+                  <button className="icon-btn sm" onClick={toggleMute} title={muted ? 'Activer le son' : 'Couper le son'}>
+                    {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+                  </button>
+                  <button className="icon-btn sm" onClick={() => setShowRules(true)} title="Règles">
+                    <HelpCircle size={15} />
+                  </button>
+                  <button className="icon-btn sm" onClick={handleExit} title="Quitter">
+                    <LogOut size={15} />
+                  </button>
+                </div>
+              </div>
+
+              <div className={`score-side right ${isOppTurn ? 'turn-active' : ''}`}>
+                <div className="score-side-info right">
+                  <span className="score-side-name">
+                    {opp.name}
+                    {isOnline && !opponentConnected && (
+                      <span style={{ color: 'var(--danger)', marginLeft: 4 }}>• Off</span>
+                    )}
+                  </span>
+                  <span className="score-side-pts">{opp.score}</span>
+                </div>
+                <div className="player-avatar small">{opp.name[0]?.toUpperCase()}</div>
+              </div>
+            </header>
+
+            {/* Opponent Zone */}
+            <div className="opponent-zone">
+              <div className="round-stats-strip">
+                <span>🃏 {opp.capturedCount} cartes</span>
+                <span>♦ {opp.dinariCount} dinari</span>
+                {opp.chkobbas > 0 && <span className="chk-pill">★ {opp.chkobbas} chkobba</span>}
+              </div>
+              <div className="hand-row opp-hand">
+                {Array.from({ length: opp.handCount }).map((_, i) => (
+                  <CardBack key={i} small />
+                ))}
+              </div>
+            </div>
+
+            {/* Center Felt Terrain */}
+            <main className="center-felt">
+              <div className="table-status-row">
+                <span className="talon-pill">
+                  <span className="talon-dot" />
+                  Talon : <strong>{gameView.deckCount}</strong>
+                </span>
+                <span className={`turn-chip ${isMyTurn ? 'my-turn' : ''}`}>
+                  {isMyTurn ? 'À votre tour' : `Tour de ${opp.name}`}
+                </span>
+              </div>
+
+              {gameView.table.length === 0 ? (
+                <div className="empty-table-msg">Table vide</div>
+              ) : (
+                <div className="table-cards-grid">
+                  {gameView.table.map((card) => (
+                    <PlayingCard
+                      key={card.id}
+                      card={card}
+                      highlighted={highlightedTableIds.has(card.id)}
+                    />
+                  ))}
+                </div>
+              )}
+
+              {gameView.lastMove && (
+                <div className="last-move-ticker">
+                  <strong>{gameView.players[gameView.lastMove.playerIndex].name}</strong>{' '}
+                  {gameView.lastMove.capturedCards.length > 0 ? 'a ramassé avec' : 'a posé'}{' '}
+                  <span style={{ color: 'var(--gold)', fontWeight: 700 }}>
+                    {gameView.lastMove.playedCard.value} {gameView.lastMove.playedCard.suit}
+                  </span>
+                  {gameView.lastMove.isChkobba && (
+                    <span className="chk-pill" style={{ marginLeft: 6 }}>
+                      CHKOBBA !
+                    </span>
                   )}
+                </div>
+              )}
+            </main>
+
+            {/* Capture Disambiguation Bar */}
+            {selectedHandCard && captureOptions.length > 1 && (
+              <div className="capture-bar">
+                <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--gold)' }}>
+                  <Sparkles size={14} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+                  Prise pour {selectedHandCard.value} :
                 </span>
-                <span className="player-stats">
-                  {gameView.players[gameView.myIndex === 0 ? 1 : 0].capturedCount} cartes •{' '}
-                  {gameView.players[gameView.myIndex === 0 ? 1 : 0].chkobbas} chkobba
-                </span>
-              </div>
-            </div>
-
-            <div className="hud-actions">
-              <div className="score-badge">
-                {gameView.players[gameView.myIndex === 0 ? 1 : 0].score} / {gameView.targetScore}
-              </div>
-              <button className="icon-btn" onClick={toggleMute} title={muted ? 'Activer le son' : 'Couper le son'}>
-                {muted ? <VolumeX size={17} /> : <Volume2 size={17} />}
-              </button>
-              <button className="icon-btn" onClick={() => setShowRules(true)} title="Règles">
-                <HelpCircle size={17} />
-              </button>
-              <button className="icon-btn" onClick={handleExit} title="Quitter la partie">
-                <LogOut size={17} />
-              </button>
-            </div>
-          </div>
-
-          {/* Opponent hidden hand */}
-          <div className="opponent-zone">
-            <div className="hand-row" style={{ minHeight: 82 }}>
-              {Array.from({
-                length: gameView.players[gameView.myIndex === 0 ? 1 : 0].handCount,
-              }).map((_, i) => (
-                <CardBack key={i} small />
-              ))}
-            </div>
-          </div>
-
-          {/* Center Table */}
-          <div className="center-felt">
-            <div className="table-status-row">
-              <span>Manche {gameView.roundNumber}</span>
-              <span>•</span>
-              <span>Talon : {gameView.deckCount} cartes</span>
-              <span>•</span>
-              <span
-                className={`turn-chip ${
-                  gameView.currentTurn === gameView.myIndex ? 'my-turn' : ''
-                }`}
-              >
-                {gameView.currentTurn === gameView.myIndex
-                  ? 'À votre tour'
-                  : `Tour de ${gameView.players[gameView.currentTurn].name}`}
-              </span>
-            </div>
-
-            {gameView.table.length === 0 ? (
-              <div style={{ color: 'var(--muted)', fontSize: 14, padding: '28px 0' }}>
-                Table vide
-              </div>
-            ) : (
-              <div className="table-cards-grid">
-                {gameView.table.map((card) => (
-                  <PlayingCard
-                    key={card.id}
-                    card={card}
-                    highlighted={highlightedTableIds.has(card.id)}
-                  />
+                {captureOptions.map((opt, idx) => (
+                  <button
+                    key={idx}
+                    className="capture-opt-btn"
+                    onClick={() =>
+                      submitPlayCard(
+                        selectedHandCard,
+                        opt.map((c) => c.id)
+                      )
+                    }
+                  >
+                    {opt.map((c) => `${c.value} ${c.suit}`).join(' + ')}
+                  </button>
                 ))}
               </div>
             )}
 
-            {gameView.lastMove && (
-              <div style={{ fontSize: 12, color: 'var(--muted)', textAlign: 'center' }}>
-                Dernier coup :{' '}
-                <strong style={{ color: 'var(--cream)' }}>
-                  {gameView.players[gameView.lastMove.playerIndex].name}
-                </strong>{' '}
-                a {gameView.lastMove.capturedCards.length > 0 ? 'ramassé' : 'posé'} avec{' '}
-                <strong style={{ color: 'var(--gold)' }}>
-                  {gameView.lastMove.playedCard.value} {gameView.lastMove.playedCard.suit}
-                </strong>
-                {gameView.lastMove.isChkobba && ' — CHKOBBA !'}
+            {/* Player Hand & Live Round Stats */}
+            <div className="player-zone">
+              <div className="hand-row">
+                {me.hand?.map((card) => (
+                  <PlayingCard
+                    key={card.id}
+                    card={card}
+                    playable={isMyTurn}
+                    selected={selectedHandCard?.id === card.id}
+                    onClick={() => handleCardClick(card)}
+                  />
+                ))}
               </div>
-            )}
-          </div>
-
-          {/* Capture Disambiguation Bar */}
-          {selectedHandCard && captureOptions.length > 1 && (
-            <div className="capture-bar">
-              <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--gold)' }}>
-                <Sparkles size={14} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-                Choisissez votre prise pour {selectedHandCard.value} :
-              </span>
-              {captureOptions.map((opt, idx) => (
-                <button
-                  key={idx}
-                  className="capture-opt-btn"
-                  onClick={() =>
-                    submitPlayCard(
-                      selectedHandCard,
-                      opt.map((c) => c.id)
-                    )
-                  }
-                >
-                  {opt.map((c) => `${c.value} ${c.suit}`).join(' + ')}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {/* Player Hand */}
-          <div className="hand-row">
-            {gameView.players[gameView.myIndex].hand?.map((card) => (
-              <PlayingCard
-                key={card.id}
-                card={card}
-                playable={
-                  gameView.phase === 'playing' && gameView.currentTurn === gameView.myIndex
-                }
-                selected={selectedHandCard?.id === card.id}
-                onClick={() => handleCardClick(card)}
-              />
-            ))}
-          </div>
-
-          {/* Bottom HUD: Me */}
-          <div className="hud-bar">
-            <div
-              className={`player-pill ${
-                gameView.currentTurn === gameView.myIndex && gameView.phase === 'playing'
-                  ? 'active-turn'
-                  : ''
-              }`}
-            >
-              <div className="player-avatar">
-                {gameView.players[gameView.myIndex].name[0]?.toUpperCase()}
-              </div>
-              <div className="player-meta">
-                <span className="player-name">{gameView.players[gameView.myIndex].name} (Vous)</span>
-                <span className="player-stats">
-                  {gameView.players[gameView.myIndex].capturedCount} cartes •{' '}
-                  {gameView.players[gameView.myIndex].chkobbas} chkobba
-                </span>
+              <div className="round-stats-strip my-stats">
+                <span>🃏 {me.capturedCount} cartes</span>
+                <span>♦ {me.dinariCount} dinari</span>
+                {me.chkobbas > 0 && <span className="chk-pill">★ {me.chkobbas} chkobba</span>}
               </div>
             </div>
-
-            <div className="score-badge">
-              {gameView.players[gameView.myIndex].score} / {gameView.targetScore}
-            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {chkobbaBanner && <div className="chkobba-toast">{chkobbaBanner}</div>}
 

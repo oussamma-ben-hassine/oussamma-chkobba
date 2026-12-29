@@ -65,6 +65,7 @@ export interface ClientPlayerView {
   handCount: number;
   hand: Card[] | null;
   capturedCount: number;
+  dinariCount: number;
   chkobbas: number;
   score: number;
 }

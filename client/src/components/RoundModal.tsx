@@ -62,6 +62,28 @@ export const RoundModal: React.FC<RoundModalProps> = ({
           )}
         </div>
 
+        {/* Visual Score Progress Bars */}
+        <div className="round-progress-grid">
+          {[myIdx, oppIdx].map((idx) => {
+            const name = state.players[idx].name;
+            const total = latest.totalScores[idx];
+            const pct = Math.min(100, Math.round((total / state.targetScore) * 100));
+            return (
+              <div key={idx} className="round-prog-item">
+                <div className="round-prog-head">
+                  <span>{name}</span>
+                  <strong style={{ color: 'var(--gold)' }}>
+                    {total} / {state.targetScore}
+                  </strong>
+                </div>
+                <div className="round-prog-track">
+                  <div className="round-prog-fill" style={{ width: `${pct}%` }} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
         <table className="score-table">
           <thead>
             <tr>

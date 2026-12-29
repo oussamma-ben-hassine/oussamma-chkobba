@@ -49,6 +49,7 @@ export const PlayingCard: React.FC<PlayingCardProps> = ({
         className="card-img"
         draggable={false}
       />
+      {card.value >= 8 && <span className="card-fig-badge">{card.value}</span>}
     </div>
   );
 };
