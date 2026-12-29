@@ -64,6 +64,16 @@ export function App() {
   const wsRef = useRef<WebSocket | null>(null);
   const lastTimestampRef = useRef<number>(0);
   const chkobbaTimerRef = useRef<number | null>(null);
+  const openedSentRef = useRef<boolean>(false);
+  const finishedKeyRef = useRef<string>('');
+
+  const reportGameEvent = (event: 'game.opened' | 'game.started' | 'game.finished' | 'game.rematch', player: string, details: string) => {
+    void fetch('/api/game-event', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event, player, details }),
+    }).catch(() => {});
+  };
 
   // Handle SSO #token= callback and fetch user profile
   useEffect(() => {
@@ -80,6 +90,7 @@ export function App() {
       .catch(() => {});
 
     const storedToken = localStorage.getItem('chkobba_sso_token');
+    let reported = false;
     if (storedToken) {
       fetch('/api/auth/me', {
         headers: { Authorization: `Bearer ${storedToken}` },
@@ -89,11 +100,24 @@ export function App() {
           if (data?.user) {
             setSsoUser(data.user);
             if (data.user.name) setPlayerName(data.user.name);
+            if (!openedSentRef.current) {
+              openedSentRef.current = true;
+              reportGameEvent('game.opened', data.user.email || data.user.name || 'Joueur', 'Ouverture de Chkobba (connecté SSO)');
+            }
           } else {
             localStorage.removeItem('chkobba_sso_token');
+            if (!openedSentRef.current) {
+              openedSentRef.current = true;
+              reportGameEvent('game.opened', localStorage.getItem('chkobba_name') || 'Visiteur', 'Ouverture de Chkobba');
+            }
           }
         })
         .catch(() => {});
+      reported = true;
+    }
+    if (!reported && !openedSentRef.current) {
+      openedSentRef.current = true;
+      reportGameEvent('game.opened', localStorage.getItem('chkobba_name') || 'Visiteur', 'Ouverture de Chkobba');
     }
   }, []);
 
@@ -115,6 +139,22 @@ export function App() {
     if (localGame) return toClientGameState(localGame, 0);
     return null;
   }, [isOnline, onlineState, localGame]);
+
+  // Report winner when a local match vs IA finishes
+  useEffect(() => {
+    if (!localGame || localGame.phase !== 'match_over') return;
+    const key = `${localGame.roundNumber}:${localGame.players[0].score}:${localGame.players[1].score}:${localGame.lastMove?.timestamp || 0}`;
+    if (finishedKeyRef.current === key) return;
+    finishedKeyRef.current = key;
+    const p0 = localGame.players[0];
+    const p1 = localGame.players[1];
+    const winName = localGame.winner !== null ? localGame.players[localGame.winner].name : 'Égalité';
+    reportGameEvent(
+      'game.finished',
+      winName,
+      `Match : ${p0.name} vs ${p1.name}\nGagnant : ${winName}\nScore final : ${p0.score} - ${p1.score}`,
+    );
+  }, [localGame]);
 
   // Trigger sound & Chkobba toast on new moves
   useEffect(() => {
@@ -210,12 +250,18 @@ export function App() {
     setSelectedHandCard(null);
     setCaptureOptions([]);
     const cleanName = playerName.trim() || 'Joueur';
+    finishedKeyRef.current = '';
     setLocalGame(
       createGame({
         targetScore,
         playerNames: [cleanName, 'IA Chkobba'],
         startingPlayer: 0,
       })
+    );
+    reportGameEvent(
+      'game.started',
+      `${cleanName} vs IA Chkobba`,
+      `Match contre IA : ${cleanName} contre IA Chkobba\nObjectif : ${targetScore} pts`,
     );
     setScreen('game');
   };
@@ -301,12 +347,20 @@ export function App() {
     } else if (localGame) {
       if (localGame.phase === 'match_over') {
         const nextStarter: PlayerIndex = localGame.startingPlayer === 0 ? 1 : 0;
+        const p0Name = localGame.players[0].name;
+        const p1Name = localGame.players[1].name;
+        finishedKeyRef.current = '';
         setLocalGame(
           createGame({
             targetScore: localGame.targetScore,
-            playerNames: [localGame.players[0].name, localGame.players[1].name],
+            playerNames: [p0Name, p1Name],
             startingPlayer: nextStarter,
           })
+        );
+        reportGameEvent(
+          'game.rematch',
+          `${p0Name} vs ${p1Name}`,
+          `Revanche : ${p0Name} contre ${p1Name}\nObjectif : ${localGame.targetScore} pts`,
         );
       } else {
         setLocalGame(startNextRound(localGame));

@@ -30,16 +30,22 @@ export function notifySuperadminEvent(
     ? 'Échec de connexion'
     : action.includes('login') || action.includes('sso')
       ? 'Connexion'
-      : action.includes('room_created')
-        ? 'Nouveau salon'
-        : action.includes('room_joined')
-          ? 'Partie lancée'
-          : 'Activité';
+      : action.includes('opened')
+        ? 'Jeu ouvert'
+        : action.includes('room_created')
+          ? 'Salon créé'
+          : action.includes('rematch')
+            ? 'Revanche lancée'
+            : action.includes('started') || action.includes('room_joined')
+              ? 'Partie commencée'
+              : action.includes('finished')
+                ? 'Fin de partie'
+                : 'Activité';
 
   const ip = ipAddress?.trim() || 'inconnue';
-  const email = actor?.trim() || 'anonyme';
-  const bodyLines = [`Compte : ${email}`, `IP : ${ip}`, `Événement : ${action}`];
-  if (details.trim()) bodyLines.push(`Détail : ${details.trim()}`);
+  const email = actor?.trim() || 'Joueur';
+  const bodyLines = [`Joueur : ${email}`, `IP : ${ip}`];
+  if (details.trim()) bodyLines.push(details.trim());
 
   void fetch(apiUrl, {
     method: 'POST',
@@ -50,7 +56,7 @@ export function notifySuperadminEvent(
       priority,
       source: appSlug,
       event_type: action,
-      tags: ['security', 'game', 'chkobba'],
+      tags: ['game', 'chkobba'],
       metadata: { ip, email, app: appSlug, action, details: details.trim() },
     }),
   }).catch(() => {});

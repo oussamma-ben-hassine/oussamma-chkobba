@@ -87,6 +87,27 @@ app.get('/api/health', (_req, res) => {
   res.json({ ok: true, rooms: rooms.size });
 });
 
+const ALLOWED_CLIENT_EVENTS = new Set([
+  'game.opened',
+  'game.started',
+  'game.finished',
+  'game.rematch',
+]);
+
+app.post('/api/game-event', (req, res) => {
+  const ip = extractClientIp(req);
+  const event = String(req.body?.event || '').trim();
+  if (!ALLOWED_CLIENT_EVENTS.has(event)) {
+    res.status(400).json({ error: 'Événement inconnu' });
+    return;
+  }
+  const actor = String(req.body?.player || 'Joueur').trim().slice(0, 80) || 'Joueur';
+  const details = String(req.body?.details || '').trim().slice(0, 260);
+  const priority = event === 'game.finished' ? 'high' : 'normal';
+  notifySuperadminEvent(actor, ip, event, details, priority);
+  res.json({ ok: true });
+});
+
 registerAuthRoutes(app);
 
 // Serve built frontend in production
@@ -167,11 +188,18 @@ wss.on('connection', (ws, req) => {
       room.players[1] = { token, name: playerName, ws, connected: true };
       room.lastActivity = Date.now();
       socketMeta.set(ws, { roomCode: code, playerIndex: 1 });
-      notifySuperadminEvent(playerName, wsIp, 'game.room_joined', `Salon ${code} (${room.players[0]!.name} vs ${playerName})`, 'normal');
+      const p0Name = room.players[0]!.name;
+      notifySuperadminEvent(
+        `${p0Name} vs ${playerName}`,
+        wsIp,
+        'game.started',
+        `Match en ligne : ${p0Name} contre ${playerName}\nSalon : ${code} · Objectif : ${room.targetScore} pts`,
+        'normal',
+      );
 
       room.game = createGame({
         targetScore: room.targetScore,
-        playerNames: [room.players[0]!.name, room.players[1]!.name],
+        playerNames: [p0Name, playerName],
         startingPlayer: 0,
       });
 
@@ -238,8 +266,21 @@ wss.on('connection', (ws, req) => {
         ? msg.captureIds.map(String)
         : undefined;
       try {
+        const prevPhase = room.game.phase;
         room.game = playCard(room.game, meta.playerIndex, cardId, captureIds);
         room.nextRoundReady = [false, false];
+        if (prevPhase !== 'match_over' && room.game.phase === 'match_over') {
+          const p0 = room.game.players[0];
+          const p1 = room.game.players[1];
+          const winName = room.game.winner !== null ? room.game.players[room.game.winner].name : 'Égalité';
+          notifySuperadminEvent(
+            winName,
+            wsIp,
+            'game.finished',
+            `Match : ${p0.name} vs ${p1.name}\nGagnant : ${winName}\nScore final : ${p0.score} - ${p1.score}`,
+            'high',
+          );
+        }
         broadcastGameState(room);
       } catch (err) {
         send(ws, {
@@ -266,12 +307,21 @@ wss.on('connection', (ws, req) => {
       room.nextRoundReady[meta.playerIndex] = true;
       if (room.nextRoundReady[0] && room.nextRoundReady[1]) {
         const nextStarter: PlayerIndex = room.game.startingPlayer === 0 ? 1 : 0;
+        const p0Name = room.players[0]!.name;
+        const p1Name = room.players[1]!.name;
         room.game = createGame({
           targetScore: room.targetScore,
-          playerNames: [room.players[0]!.name, room.players[1]!.name],
+          playerNames: [p0Name, p1Name],
           startingPlayer: nextStarter,
         });
         room.nextRoundReady = [false, false];
+        notifySuperadminEvent(
+          `${p0Name} vs ${p1Name}`,
+          wsIp,
+          'game.rematch',
+          `Revanche : ${p0Name} contre ${p1Name}\nSalon : ${room.code} · Objectif : ${room.targetScore} pts`,
+          'normal',
+        );
       }
       broadcastGameState(room);
     }
