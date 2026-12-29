@@ -458,7 +458,22 @@ button {
 }
 
 .card-item.haya-card {
-  box-shadow: 0 0 14px rgba(245, 184, 46, 0.45), 0 6px 16px rgba(0, 0, 0, 0.38);
+  box-shadow: 0 0 14px rgba(245, 184, 46, 0.55), 0 6px 16px rgba(0, 0, 0, 0.38);
+}
+
+.card-svg-wrap {
+  padding: 0;
+  overflow: hidden;
+  background: #fff;
+  border: 2px solid #d8ceb8;
+}
+
+.card-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
 }
 
 .card-inner-frame {
