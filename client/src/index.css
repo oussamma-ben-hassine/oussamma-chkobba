@@ -738,29 +738,34 @@ button {
 /* Chkobba toast */
 .chkobba-toast {
   position: fixed;
-  top: 50%;
+  top: 72px;
   left: 50%;
-  transform: translate(-50%, -50%);
+  transform: translateX(-50%);
   background: linear-gradient(135deg, #f3d277 0%, #c89128 100%);
   color: #1f1402;
-  padding: 18px 34px;
-  border-radius: 18px;
-  font-size: 28px;
+  padding: 10px 22px;
+  border-radius: 999px;
+  font-size: 16px;
   font-weight: 900;
-  letter-spacing: 0.08em;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+  letter-spacing: 0.04em;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
   z-index: 60;
-  animation: popIn 0.35s ease;
-  pointer-events: none;
+  animation: popIn 0.28s ease;
+  max-width: 92vw;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
 }
 
 @keyframes popIn {
   0% {
-    transform: translate(-50%, -50%) scale(0.6);
+    transform: translate(-50%, -14px) scale(0.85);
     opacity: 0;
   }
   100% {
-    transform: translate(-50%, -50%) scale(1);
+    transform: translate(-50%, 0) scale(1);
     opacity: 1;
   }
 }

@@ -63,6 +63,7 @@ export function App() {
 
   const wsRef = useRef<WebSocket | null>(null);
   const lastTimestampRef = useRef<number>(0);
+  const chkobbaTimerRef = useRef<number | null>(null);
 
   // Handle SSO #token= callback and fetch user profile
   useEffect(() => {
@@ -124,9 +125,14 @@ export function App() {
     if (gameView.lastMove.isChkobba) {
       sfx.chkobba();
       const who = gameView.players[gameView.lastMove.playerIndex].name;
-      setChkobbaBanner(`CHKOBBA ! ${who} +1`);
-      const t = setTimeout(() => setChkobbaBanner(null), 2100);
-      return () => clearTimeout(t);
+      setChkobbaBanner(`CHKOBBA ! ${who} (+1)`);
+      if (chkobbaTimerRef.current) {
+        window.clearTimeout(chkobbaTimerRef.current);
+      }
+      chkobbaTimerRef.current = window.setTimeout(() => {
+        setChkobbaBanner(null);
+        chkobbaTimerRef.current = null;
+      }, 1800);
     } else if (gameView.lastMove.capturedCards.length > 0) {
       sfx.capture();
     } else {
@@ -660,7 +666,11 @@ export function App() {
         );
       })()}
 
-      {chkobbaBanner && <div className="chkobba-toast">{chkobbaBanner}</div>}
+      {chkobbaBanner && (
+        <div className="chkobba-toast" onClick={() => setChkobbaBanner(null)}>
+          {chkobbaBanner}
+        </div>
+      )}
 
       {gameView && (gameView.phase === 'round_over' || gameView.phase === 'match_over') && (
         <RoundModal
