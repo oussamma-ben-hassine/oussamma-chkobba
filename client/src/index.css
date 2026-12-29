@@ -444,17 +444,50 @@ button {
 .card-item {
   width: var(--card-w);
   height: var(--card-h);
-  border-radius: 10px;
-  background: var(--cream);
+  border-radius: 9px;
+  background: #fbf5e6;
   color: var(--ink);
-  border: 2px solid #dcd3bd;
+  border: 2px solid #cbbd9c;
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.38);
   position: relative;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 6px;
+  padding: 4px;
   transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.card-item.haya-card {
+  box-shadow: 0 0 14px rgba(245, 184, 46, 0.45), 0 6px 16px rgba(0, 0, 0, 0.38);
+}
+
+.card-inner-frame {
+  position: absolute;
+  inset: 7px;
+  border: 1.2px solid rgba(0, 0, 0, 0.18);
+  border-radius: 5px;
+  background: #fdf9ef;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.pip-field {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.pip-slot {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.figure-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 .card-item.playable:hover {
@@ -478,13 +511,13 @@ button {
 .card-item.small {
   width: 56px;
   height: 82px;
-  padding: 4px;
+  padding: 3px;
 }
 
 .card-back {
   width: var(--card-w);
   height: var(--card-h);
-  border-radius: 10px;
+  border-radius: 9px;
   background: linear-gradient(135deg, #8b1e24 0%, #5b1015 100%);
   border: 2px solid #e7d7b1;
   box-shadow: 0 5px 14px rgba(0, 0, 0, 0.4);
@@ -499,22 +532,35 @@ button {
 }
 
 .card-back-pattern {
-  width: 82%;
-  height: 84%;
+  width: 86%;
+  height: 88%;
   border-radius: 6px;
   border: 1px solid rgba(226, 184, 87, 0.55);
-  background-image: radial-gradient(rgba(226, 184, 87, 0.28) 1.2px, transparent 1.2px);
-  background-size: 8px 8px;
+  background-image: radial-gradient(rgba(226, 184, 87, 0.25) 1.2px, transparent 1.2px);
+  background-size: 7px 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.card-back-svg {
+  width: 100%;
+  height: 100%;
 }
 
 .card-corner {
+  position: relative;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: center;
   line-height: 1;
   font-weight: 800;
-  font-size: 15px;
+  font-size: 13px;
   width: fit-content;
+  background: rgba(253, 249, 239, 0.88);
+  padding: 1px 3px;
+  border-radius: 3px;
 }
 
 .card-corner.bottom {
