@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer, WebSocket } from 'ws';
+import { registerAuthRoutes } from './auth.ts';
 import {
   createGame,
   playCard,
@@ -84,6 +85,8 @@ app.use(express.json());
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, rooms: rooms.size });
 });
+
+registerAuthRoutes(app);
 
 // Serve built frontend in production
 const clientDist = [

@@ -8,6 +8,7 @@ import {
   VolumeX,
   HelpCircle,
   LogOut,
+  LogIn,
   Sparkles,
 } from 'lucide-react';
 import {
@@ -57,9 +58,43 @@ export function App() {
   const [chkobbaBanner, setChkobbaBanner] = useState<string | null>(null);
   const [muted, setMuted] = useState(false);
   const [showRules, setShowRules] = useState(false);
+  const [ssoEnabled, setSsoEnabled] = useState(false);
+  const [ssoUser, setSsoUser] = useState<{ name: string; email: string; avatar: string } | null>(null);
 
   const wsRef = useRef<WebSocket | null>(null);
   const lastTimestampRef = useRef<number>(0);
+
+  // Handle SSO #token= callback and fetch user profile
+  useEffect(() => {
+    const hash = window.location.hash;
+    if (hash.startsWith('#token=')) {
+      const token = decodeURIComponent(hash.slice('#token='.length));
+      localStorage.setItem('chkobba_sso_token', token);
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+
+    fetch('/api/auth/config')
+      .then((r) => r.json())
+      .then((cfg) => setSsoEnabled(Boolean(cfg.ssoEnabled)))
+      .catch(() => {});
+
+    const storedToken = localStorage.getItem('chkobba_sso_token');
+    if (storedToken) {
+      fetch('/api/auth/me', {
+        headers: { Authorization: `Bearer ${storedToken}` },
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (data?.user) {
+            setSsoUser(data.user);
+            if (data.user.name) setPlayerName(data.user.name);
+          } else {
+            localStorage.removeItem('chkobba_sso_token');
+          }
+        })
+        .catch(() => {});
+    }
+  }, []);
 
   // Pre-fill room code from URL ?room=XXXXXX
   useEffect(() => {
@@ -317,6 +352,52 @@ export function App() {
             </div>
 
             {error && <div className="error-banner">{error}</div>}
+
+            {ssoUser ? (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                  padding: '9px 12px',
+                  borderRadius: 10,
+                  background: 'rgba(226, 184, 87, 0.12)',
+                  border: '1px solid rgba(226, 184, 87, 0.35)',
+                  marginBottom: 14,
+                  fontSize: 13,
+                }}
+              >
+                <span>
+                  Connecté : <strong style={{ color: 'var(--gold)' }}>{ssoUser.name}</strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    localStorage.removeItem('chkobba_sso_token');
+                    setSsoUser(null);
+                  }}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: 'var(--muted)',
+                    fontSize: 12,
+                    textDecoration: 'underline',
+                  }}
+                >
+                  Déconnexion
+                </button>
+              </div>
+            ) : ssoEnabled ? (
+              <a
+                href="/api/auth/login"
+                className="btn-secondary"
+                style={{ textDecoration: 'none', marginBottom: 14 }}
+              >
+                <LogIn size={17} />
+                Se connecter avec oussamma.tn
+              </a>
+            ) : null}
 
             <div className="form-group">
               <label className="form-label">Votre pseudo</label>
